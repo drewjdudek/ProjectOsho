@@ -252,7 +252,7 @@ func _resolve_steal() -> void:
 	GameState.add_gold(STEAL_PAYOUT_AMOUNT)
 
 func _steal_witness_chance() -> float:
-	var extra := max(GameState.suspicion - 40, 0) * 0.01
+	var extra: float = max(GameState.suspicion - 40, 0) * 0.01
 	return STEAL_WITNESS_BASE + extra
 
 func _send_to_jail() -> void:
