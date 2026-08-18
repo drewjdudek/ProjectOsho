@@ -1,0 +1,167 @@
+extends CanvasLayer
+
+signal possess_requested(npc: Townsfolk)
+
+var _current_npc: Townsfolk
+
+var _stats_panel: PanelContainer
+var _stats_label: Label
+var _menu_panel: PanelContainer
+var _menu_vbox: VBoxContainer
+var _hud_label: Label
+
+func _ready() -> void:
+	_build_hud()
+	_build_stats_panel()
+	_build_action_menu()
+	Inventory.food_changed.connect(_on_counters_changed)
+	GameState.gold_changed.connect(_on_counters_changed)
+	GameState.suspicion_changed.connect(_on_counters_changed)
+	_refresh_hud()
+
+func _process(_delta: float) -> void:
+	if _stats_panel.visible:
+		_refresh_stats()
+
+func _build_hud() -> void:
+	_hud_label = Label.new()
+	_hud_label.add_theme_font_size_override("font_size", 20)
+	_hud_label.position = Vector2(16, 16)
+	add_child(_hud_label)
+
+func _build_stats_panel() -> void:
+	_stats_panel = PanelContainer.new()
+	_stats_panel.visible = false
+	_stats_panel.position = Vector2(980, 60)
+	_stats_panel.custom_minimum_size = Vector2(284, 260)
+	add_child(_stats_panel)
+
+	_stats_label = Label.new()
+	_stats_label.add_theme_font_size_override("font_size", 16)
+	_stats_panel.add_child(_stats_label)
+
+func _build_action_menu() -> void:
+	_menu_panel = PanelContainer.new()
+	_menu_panel.visible = false
+	_menu_panel.position = Vector2(520, 220)
+	_menu_panel.custom_minimum_size = Vector2(240, 260)
+	add_child(_menu_panel)
+
+	_menu_vbox = VBoxContainer.new()
+	_menu_panel.add_child(_menu_vbox)
+
+func show_npc(npc: Townsfolk) -> void:
+	_current_npc = npc
+	_stats_panel.visible = true
+	_refresh_stats()
+
+func hide_npc() -> void:
+	_current_npc = null
+	_stats_panel.visible = false
+	close_menu()
+
+func _refresh_stats() -> void:
+	if _current_npc == null:
+		return
+	var s := _current_npc.get_stats_dict()
+	var text := ""
+	text += "Trust: %d (%s)\n" % [s.trust, s.tier]
+	text += "Need: %d\n" % s.need_factor
+	text += "Age: %s\n" % s.age
+	text += "Relationship: %s\n" % s.relationship_status
+	text += "Category: %s\n" % s.category
+
+	if s.jailed:
+		text += "\nIN JAIL\n"
+	elif s.locked_out:
+		text += "\nLOCKED OUT\n"
+	elif s.conversion_state == "CONVERTING":
+		text += "\nConverting... %d days left\n" % s.conversion_days_left
+	elif s.conversion_state == "CONVERTED":
+		text += "\nCONVERTED (cult member)\n"
+
+	_stats_label.text = text
+
+func open_menu(npc: Townsfolk) -> void:
+	_current_npc = npc
+
+	for child in _menu_vbox.get_children():
+		child.queue_free()
+
+	if npc.jailed:
+		close_menu()
+		return
+
+	if npc.locked_out:
+		_add_menu_label("They won't talk to you anymore.")
+		_menu_panel.visible = true
+		return
+
+	if npc.conversion_state == Townsfolk.ConversionState.CONVERTED:
+		_add_menu_button("Build Camp", func(): _issue_order(Townsfolk.Order.BUILD_CAMP))
+		_add_menu_button("Steal", func(): _issue_order(Townsfolk.Order.STEAL))
+		_add_menu_button("Work Job", func(): _issue_order(Townsfolk.Order.WORK_JOB))
+		_add_menu_button("Possess", func(): _request_possess())
+	elif npc.conversion_state == Townsfolk.ConversionState.CONVERTING:
+		_add_menu_label("Converting... %d days left" % npc.conversion_days_left)
+	else:
+		_add_menu_button("Talk Normal", func(): _apply_action("talk"))
+		if npc.trust_tier() != "Stranger":
+			_add_menu_button("Give Food", func(): _apply_action("give"))
+		if ["Friend", "Confidant", "Devoted"].has(npc.trust_tier()):
+			_add_menu_button("Preach", func(): _apply_action("preach"))
+		if npc.trust >= 90:
+			_add_menu_button("Invite to Camp", func(): _apply_action("invite"))
+
+	_menu_panel.visible = true
+
+func close_menu() -> void:
+	_menu_panel.visible = false
+
+func _add_menu_button(text: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(callback)
+	_menu_vbox.add_child(button)
+
+func _add_menu_label(text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	_menu_vbox.add_child(label)
+
+func _apply_action(action: String) -> void:
+	if _current_npc == null:
+		return
+
+	match action:
+		"talk":
+			_current_npc.apply_talk()
+		"give":
+			if Inventory.spend_food(1):
+				_current_npc.apply_give_food()
+		"preach":
+			_current_npc.apply_preach()
+		"invite":
+			_current_npc.invite_to_camp()
+
+	_refresh_stats()
+	close_menu()
+
+func _issue_order(order: int) -> void:
+	if _current_npc:
+		_current_npc.give_order(order, _current_npc.global_position)
+	close_menu()
+
+func _request_possess() -> void:
+	if _current_npc:
+		possess_requested.emit(_current_npc)
+	close_menu()
+
+func _on_counters_changed(_amount: int) -> void:
+	_refresh_hud()
+
+func _refresh_hud() -> void:
+	_hud_label.text = "Gold: %d   Food: %d   Suspicion: %d   Recruitable: %d/%d" % [
+		GameState.gold, Inventory.food, GameState.suspicion,
+		GameState.recruitable_count(), GameState.TOTAL_POPULATION
+	]
