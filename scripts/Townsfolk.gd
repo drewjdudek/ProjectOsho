@@ -45,6 +45,7 @@ var conversion_days_left: int = 0
 var locked_out: bool = false
 var jailed: bool = false
 var is_possessed: bool = false
+var is_interacting: bool = false
 
 var sprite: Sprite3D
 var icon_sprite: Sprite3D
@@ -180,7 +181,7 @@ func _update_icon() -> void:
 		icon_sprite.visible = false
 
 func _physics_process(delta: float) -> void:
-	if jailed or is_possessed:
+	if jailed or is_possessed or is_interacting:
 		return
 
 	match order:

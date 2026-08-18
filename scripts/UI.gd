@@ -2,7 +2,8 @@ extends CanvasLayer
 
 signal possess_requested(npc: Townsfolk)
 
-var _current_npc: Townsfolk
+var _stats_npc: Townsfolk
+var _menu_npc: Townsfolk
 
 var _stats_panel: PanelContainer
 var _stats_label: Label
@@ -51,19 +52,21 @@ func _build_action_menu() -> void:
 	_menu_panel.add_child(_menu_vbox)
 
 func show_npc(npc: Townsfolk) -> void:
-	_current_npc = npc
+	_stats_npc = npc
 	_stats_panel.visible = true
 	_refresh_stats()
 
 func hide_npc() -> void:
-	_current_npc = null
+	_stats_npc = null
 	_stats_panel.visible = false
-	close_menu()
+
+func is_menu_open() -> bool:
+	return _menu_panel.visible
 
 func _refresh_stats() -> void:
-	if _current_npc == null:
+	if _stats_npc == null:
 		return
-	var s := _current_npc.get_stats_dict()
+	var s := _stats_npc.get_stats_dict()
 	var text := ""
 	text += "Trust: %d (%s)\n" % [s.trust, s.tier]
 	text += "Need: %d\n" % s.need_factor
@@ -83,14 +86,14 @@ func _refresh_stats() -> void:
 	_stats_label.text = text
 
 func open_menu(npc: Townsfolk) -> void:
-	_current_npc = npc
+	if npc.jailed:
+		return
+
+	_menu_npc = npc
+	npc.is_interacting = true
 
 	for child in _menu_vbox.get_children():
 		child.queue_free()
-
-	if npc.jailed:
-		close_menu()
-		return
 
 	if npc.locked_out:
 		_add_menu_label("They won't talk to you anymore.")
@@ -117,6 +120,9 @@ func open_menu(npc: Townsfolk) -> void:
 
 func close_menu() -> void:
 	_menu_panel.visible = false
+	if _menu_npc:
+		_menu_npc.is_interacting = false
+	_menu_npc = null
 
 func _add_menu_button(text: String, callback: Callable) -> void:
 	var button := Button.new()
@@ -130,31 +136,31 @@ func _add_menu_label(text: String) -> void:
 	_menu_vbox.add_child(label)
 
 func _apply_action(action: String) -> void:
-	if _current_npc == null:
+	if _menu_npc == null:
 		return
 
 	match action:
 		"talk":
-			_current_npc.apply_talk()
+			_menu_npc.apply_talk()
 		"give":
 			if Inventory.spend_food(1):
-				_current_npc.apply_give_food()
+				_menu_npc.apply_give_food()
 		"preach":
-			_current_npc.apply_preach()
+			_menu_npc.apply_preach()
 		"invite":
-			_current_npc.invite_to_camp()
+			_menu_npc.invite_to_camp()
 
-	_refresh_stats()
 	close_menu()
+	_refresh_stats()
 
 func _issue_order(order: int) -> void:
-	if _current_npc:
-		_current_npc.give_order(order, _current_npc.global_position)
+	if _menu_npc:
+		_menu_npc.give_order(order, _menu_npc.global_position)
 	close_menu()
 
 func _request_possess() -> void:
-	if _current_npc:
-		possess_requested.emit(_current_npc)
+	if _menu_npc:
+		possess_requested.emit(_menu_npc)
 	close_menu()
 
 func _on_counters_changed(_amount: int) -> void:

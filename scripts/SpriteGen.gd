@@ -44,24 +44,40 @@ static func generate_face_texture(seed_value: int) -> ImageTexture:
 
 	return ImageTexture.create_from_image(img)
 
-static func generate_god_icon_texture() -> ImageTexture:
+static func generate_player_icon_texture() -> ImageTexture:
 	var img := Image.create(FACE_SIZE, FACE_SIZE, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
-	var center := Vector2(FACE_SIZE / 2.0, FACE_SIZE / 2.0)
-	var gold := Color8(255, 205, 50)
-	var white := Color8(255, 255, 245)
-	var pupil := Color8(25, 15, 45)
+	var center_x := FACE_SIZE / 2.0
+	var skin := Color8(196, 148, 110)
+	var hat := Color8(30, 48, 88)
+	var sparkle := Color8(220, 228, 245)
+	var brow := Color8(230, 230, 228)
+	var eye := Color8(35, 25, 20)
+	var beard := Color8(235, 235, 230)
+	var beard_shadow := Color8(205, 205, 198)
 
-	for angle_deg in range(0, 360, 45):
-		var angle := deg_to_rad(float(angle_deg))
-		var dir := Vector2(cos(angle), sin(angle))
-		var ray_point := center + dir * (FACE_SIZE * 0.46)
-		_fill_circle(img, ray_point, 1.6, gold)
+	_fill_circle(img, Vector2(center_x, 13), 7.0, skin)
 
-	_fill_ring(img, center, FACE_SIZE * 0.40, FACE_SIZE * 0.33, gold)
-	_fill_circle(img, center, FACE_SIZE * 0.24, white)
-	_fill_circle(img, center, FACE_SIZE * 0.10, pupil)
+	_fill_circle(img, Vector2(center_x, 6), 8.0, hat)
+	_fill_rect(img, Vector2(2, 8), Vector2(20, 4), hat)
+
+	var sparkle_points := [
+		Vector2(6, 4), Vector2(10, 2), Vector2(15, 4),
+		Vector2(18, 7), Vector2(8, 8), Vector2(13, 9),
+	]
+	for point in sparkle_points:
+		_fill_circle(img, point, 0.8, sparkle)
+
+	_fill_rect(img, Vector2(7, 13), Vector2(4, 1), brow)
+	_fill_rect(img, Vector2(13, 13), Vector2(4, 1), brow)
+
+	_fill_rect(img, Vector2(8, 15), Vector2(2, 2), eye)
+	_fill_rect(img, Vector2(14, 15), Vector2(2, 2), eye)
+
+	_fill_circle(img, Vector2(center_x, 21), 7.0, beard_shadow)
+	_fill_circle(img, Vector2(center_x, 20), 6.5, beard)
+	_fill_rect(img, Vector2(6, 16), Vector2(12, 3), beard)
 
 	return ImageTexture.create_from_image(img)
 
@@ -87,18 +103,6 @@ static func _fill_circle(img: Image, center: Vector2, radius: float, color: Colo
 	for y in range(min_y, max_y + 1):
 		for x in range(min_x, max_x + 1):
 			if Vector2(x, y).distance_to(center) <= radius:
-				img.set_pixel(x, y, color)
-
-static func _fill_ring(img: Image, center: Vector2, outer_radius: float, inner_radius: float, color: Color) -> void:
-	var min_x := int(max(center.x - outer_radius, 0))
-	var max_x := int(min(center.x + outer_radius, img.get_width() - 1))
-	var min_y := int(max(center.y - outer_radius, 0))
-	var max_y := int(min(center.y + outer_radius, img.get_height() - 1))
-
-	for y in range(min_y, max_y + 1):
-		for x in range(min_x, max_x + 1):
-			var dist := Vector2(x, y).distance_to(center)
-			if dist <= outer_radius and dist >= inner_radius:
 				img.set_pixel(x, y, color)
 
 static func _fill_rect(img: Image, top_left: Vector2, size: Vector2, color: Color) -> void:

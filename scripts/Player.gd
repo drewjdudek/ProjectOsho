@@ -3,6 +3,7 @@ extends CharacterBody3D
 const SPEED := 6.0
 const GRAVITY := 9.8
 const SELECT_RANGE := 15.0
+const INTERACT_RANGE := 2.2
 const JOYPAD_DEVICE := 0
 
 @export var camera_rig_path: NodePath = NodePath("../CameraRig")
@@ -38,7 +39,7 @@ func _build_visuals() -> void:
 	add_child(shape)
 
 	var sprite := Sprite3D.new()
-	sprite.texture = SpriteGen.generate_god_icon_texture()
+	sprite.texture = SpriteGen.generate_player_icon_texture()
 	sprite.pixel_size = 0.035
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.shaded = false
@@ -49,7 +50,7 @@ func _physics_process(delta: float) -> void:
 	var active_body: CharacterBody3D = _possessed if _possessed else self
 	_move_body(active_body, delta)
 	_update_pointer(active_body)
-	_handle_input()
+	_handle_input(active_body)
 
 func _move_body(body: CharacterBody3D, delta: float) -> void:
 	var input_dir := Vector2(
@@ -136,10 +137,10 @@ func _set_selected(candidate: Townsfolk) -> void:
 	else:
 		_ui.hide_npc()
 
-func _handle_input() -> void:
+func _handle_input(active_body: Node3D) -> void:
 	var interact_now := Input.is_key_pressed(KEY_F) or Input.is_joy_button_pressed(JOYPAD_DEVICE, JOY_BUTTON_X)
 	if interact_now and not _interact_pressed_last:
-		_on_interact_pressed()
+		_on_interact_pressed(active_body)
 	_interact_pressed_last = interact_now
 
 	var unpossess_now := Input.is_key_pressed(KEY_TAB) or Input.is_joy_button_pressed(JOYPAD_DEVICE, JOY_BUTTON_START)
@@ -147,9 +148,18 @@ func _handle_input() -> void:
 		_end_possession()
 	_unpossess_pressed_last = unpossess_now
 
-func _on_interact_pressed() -> void:
-	if _selected_townsfolk:
-		_ui.open_menu(_selected_townsfolk)
+func _on_interact_pressed(active_body: Node3D) -> void:
+	if _ui.is_menu_open():
+		_ui.close_menu()
+		return
+
+	if _selected_townsfolk == null:
+		return
+
+	if active_body.global_position.distance_to(_selected_townsfolk.global_position) > INTERACT_RANGE:
+		return
+
+	_ui.open_menu(_selected_townsfolk)
 
 func _begin_possession(npc: Townsfolk) -> void:
 	if _possessed or npc == null:
