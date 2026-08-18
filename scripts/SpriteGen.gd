@@ -48,12 +48,20 @@ static func generate_god_icon_texture() -> ImageTexture:
 	var img := Image.create(FACE_SIZE, FACE_SIZE, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
-	var gold := Color8(255, 215, 60)
-	var dark := Color8(40, 30, 10)
+	var center := Vector2(FACE_SIZE / 2.0, FACE_SIZE / 2.0)
+	var gold := Color8(255, 205, 50)
+	var white := Color8(255, 255, 245)
+	var pupil := Color8(25, 15, 45)
 
-	_fill_circle(img, Vector2(FACE_SIZE / 2.0, FACE_SIZE / 2.0), FACE_SIZE / 2.1, gold)
-	_fill_circle(img, Vector2(FACE_SIZE / 2.0, FACE_SIZE / 2.0), FACE_SIZE * 0.28, dark)
-	_fill_rect(img, Vector2(FACE_SIZE * 0.45, FACE_SIZE * 0.08), Vector2(FACE_SIZE * 0.1, FACE_SIZE * 0.22), gold)
+	for angle_deg in range(0, 360, 45):
+		var angle := deg_to_rad(float(angle_deg))
+		var dir := Vector2(cos(angle), sin(angle))
+		var ray_point := center + dir * (FACE_SIZE * 0.46)
+		_fill_circle(img, ray_point, 1.6, gold)
+
+	_fill_ring(img, center, FACE_SIZE * 0.40, FACE_SIZE * 0.33, gold)
+	_fill_circle(img, center, FACE_SIZE * 0.24, white)
+	_fill_circle(img, center, FACE_SIZE * 0.10, pupil)
 
 	return ImageTexture.create_from_image(img)
 
@@ -79,6 +87,18 @@ static func _fill_circle(img: Image, center: Vector2, radius: float, color: Colo
 	for y in range(min_y, max_y + 1):
 		for x in range(min_x, max_x + 1):
 			if Vector2(x, y).distance_to(center) <= radius:
+				img.set_pixel(x, y, color)
+
+static func _fill_ring(img: Image, center: Vector2, outer_radius: float, inner_radius: float, color: Color) -> void:
+	var min_x := int(max(center.x - outer_radius, 0))
+	var max_x := int(min(center.x + outer_radius, img.get_width() - 1))
+	var min_y := int(max(center.y - outer_radius, 0))
+	var max_y := int(min(center.y + outer_radius, img.get_height() - 1))
+
+	for y in range(min_y, max_y + 1):
+		for x in range(min_x, max_x + 1):
+			var dist := Vector2(x, y).distance_to(center)
+			if dist <= outer_radius and dist >= inner_radius:
 				img.set_pixel(x, y, color)
 
 static func _fill_rect(img: Image, top_left: Vector2, size: Vector2, color: Color) -> void:

@@ -46,24 +46,33 @@ func _spawn_campfire() -> void:
 
 func _spawn_buildings() -> void:
 	var per_row := 5
-	var spacing := 6.0
-	var origin := Vector3(10, 0.5, -8)
+	var spacing := 9.0
+	var jitter := 2.0
+	var origin := Vector3(10, 0.5, -10)
+	var row_count := int(ceil(float(BUILDING_COUNT) / per_row))
+
+	_spawn_roads(origin, per_row, spacing, row_count)
 
 	for i in range(BUILDING_COUNT):
 		var row := i / per_row
 		var col := i % per_row
-		var pos := origin + Vector3(col * spacing, 0, row * spacing)
+		var jitter_offset := Vector3(_rng.randf_range(-jitter, jitter), 0, _rng.randf_range(-jitter, jitter))
+		var pos := origin + Vector3(col * spacing, 0, row * spacing) + jitter_offset
 		_building_positions.append(pos)
 
 		var body := StaticBody3D.new()
 		body.position = pos
 		add_child(body)
 
+		var width := _rng.randf_range(3.2, 5.0)
+		var depth := _rng.randf_range(3.2, 5.0)
+		var height := _rng.randf_range(2.5, 4.0)
+
 		var mesh_instance := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(4.0, 3.0, 4.0)
+		box.size = Vector3(width, height, depth)
 		mesh_instance.mesh = box
-		mesh_instance.position = Vector3(0, 1.5, 0)
+		mesh_instance.position = Vector3(0, height / 2.0, 0)
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color8(
 			180 + _rng.randi_range(-20, 20),
@@ -79,6 +88,37 @@ func _spawn_buildings() -> void:
 		shape.shape = box_shape
 		shape.position = mesh_instance.position
 		body.add_child(shape)
+
+func _spawn_roads(origin: Vector3, per_row: int, spacing: float, row_count: int) -> void:
+	var road_color := Color8(90, 85, 80)
+	var row_span := (per_row - 1) * spacing + 6.0
+	var col_span := (row_count - 1) * spacing + 6.0
+
+	for row in range(row_count):
+		var z := origin.z + row * spacing
+		_spawn_road_strip(
+			Vector3(origin.x + (per_row - 1) * spacing * 0.5, 0.51, z),
+			Vector3(row_span, 0.02, 2.5),
+			road_color
+		)
+
+	var main_road_x := origin.x - spacing * 0.5
+	_spawn_road_strip(
+		Vector3(main_road_x, 0.51, origin.z + (row_count - 1) * spacing * 0.5),
+		Vector3(2.5, 0.02, col_span),
+		road_color
+	)
+
+func _spawn_road_strip(pos: Vector3, size: Vector3, color: Color) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh_instance.mesh = box
+	mesh_instance.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mesh_instance.material_override = mat
+	add_child(mesh_instance)
 
 func _spawn_dumpsters() -> void:
 	var positions := [Vector3(5, 0.5, 3), Vector3(3, 0.5, -4)]
