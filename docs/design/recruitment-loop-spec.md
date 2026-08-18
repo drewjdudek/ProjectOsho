@@ -22,7 +22,7 @@ This spec covers two loops that plug into each other:
    a controllable townsfolk, and the failure path if it goes wrong)
 
 Numeric values below (trust thresholds, suspicion gain, timers) are starting
-defaults for prototyping, not final balance — flagged in Open Questions.
+defaults for prototyping, not final balance — see Tuning Notes (§4).
 
 ---
 
@@ -64,8 +64,12 @@ parameters rather than hardcoded content later.
 **Per-NPC attributes (generated):**
 - `house_id` — the building they're assigned to (homeless/street kids have
   none — see below).
-- `age`
-- `relationship_status`
+- `age` — one of `Child` (0–12), `Teen` (13–17), `Adult` (18–64), `Elder`
+  (65+). Homeless/street kids are drawn from `Child`/`Teen`/young `Adult`;
+  guarded and moderate housed NPCs are drawn from `Adult`/`Elder`.
+- `relationship_status` — one of `Single`, `Dating`, `Married`, `Divorced`,
+  `Widowed`. Drives household pairing (a `Married`/`Dating` pair shares a
+  `house_id`) and is who gets told first if this NPC is Locked Out (§2.3).
 - `category` — see demographic split below.
 - `baseline_trust` — the trust value they start at when the player first
   meets them (§2.1).
@@ -77,13 +81,16 @@ parameters rather than hardcoded content later.
 
 | Category | % of population | Baseline trust | Need factor |
 |---|---|---|---|
-| Homeless / street kids | 8% | >90% | Highest (90–100%) |
-| Housed adults — guarded | 80% of housed adults (≈73.6% of total) | <25% | <25% |
-| Housed adults — moderate | remaining 20% of housed adults (≈18.4% of total) | mid-range (TBD, default 25–60%) | mid-range (TBD, default 25–60%) |
+| Homeless / street kids | 8% | 90–100% | 90–100% |
+| Housed adults — guarded | 80% of housed adults (≈73.6% of total) | 0–25% | 0–25% |
+| Housed adults — moderate | remaining 20% of housed adults (≈18.4% of total) | 25–55% | 25–55% |
 
-Homeless/street kids have no `house_id`. Housed adults are distributed
-across the 15 buildings (households of ~1–4, informed by `age` and
-`relationship_status` — e.g. couples/families sharing a house).
+At 40 total population: ≈3 homeless/street kids, ≈30 guarded housed adults,
+≈7 moderate housed adults. Homeless/street kids have no `house_id` and no
+`relationship_status` pairing (they're on their own). Housed adults are
+distributed across the 15 buildings (households of 1–4, built by pairing up
+`Married`/`Dating` NPCs into shared houses first, then filling remaining
+houses with `Single`/`Widowed`/`Divorced` NPCs solo or as roommates).
 
 `house_id` and `relationship_status` double as the **relationship graph**
 for the Locked Out "spreads word" mechanic (§2.3) — when an NPC locks the
@@ -103,9 +110,10 @@ Devoted; a guarded housed adult starts near Stranger.
 - **Losses recover toward baseline over time.** A setback (e.g. a rejected
   Preach attempt that wasn't severe enough to trigger a permanent Lock Out —
   see §2.3) drops `trust` below its current level, but it drifts back up
-  toward `baseline_trust` over time if the player leaves them alone ("time
-  lets them forget you"). It never drifts below `baseline_trust`, and it
-  never erodes gains that are still above `baseline_trust`.
+  `+3`/in-game day toward `baseline_trust` over time if the player leaves
+  them alone ("time lets them forget you"). It never drifts below
+  `baseline_trust`, and it never erodes gains that are still above
+  `baseline_trust`.
 - Humans can always still be won over with enough kindness and time — there
   is no hard floor that makes an NPC permanently unrecruitable *except*
   Locked Out (§2.3), which is the one truly permanent state.
@@ -148,13 +156,16 @@ flowchart TD
     InviteCheck -->|No| InviteDecline["Declines\n(no penalty)"]
 ```
 
-**Action definitions:**
-- **Talk Normal** — free, no cooldown, always available, small flat trust
-  gain (diminishing per NPC per day to prevent grinding).
-- **Give Food / Item** — consumes a resource the player is carrying; solid
-  trust gain, no risk.
+**Action definitions & default numbers:**
+- **Talk Normal** — free, no cooldown, always available. `+2` trust, scaled
+  up by `need_factor` (higher-need NPCs warm up faster from small talk).
+  First use per NPC per in-game day only — repeats that day give `+0`, to
+  stop grinding.
+- **Give Food / Item** — consumes a resource the player is carrying. `+8`
+  trust, also scaled by `need_factor`.
 - **Preach** — the only action that can build large trust *or* backfire. Its
-  outcome is a check (§2.3), not a guaranteed gain.
+  outcome is a check (§2.3), not a guaranteed gain. Receptive: `+20` trust.
+  Rejected: `-15` trust and a fatigue increment (see §2.3).
 - **Invite to Camp** — only offered once trust ≥ 90; starts the conversion
   timer (§2.4) rather than instantly converting.
 
@@ -162,14 +173,17 @@ flowchart TD
 
 Preaching is the accelerant: it's the fastest way to raise trust toward
 conversion, but each attempt carries a rejection risk that rises with a
-per-NPC **preach fatigue** counter (increments every preach attempt,
-independent of outcome) and falls slowly over time if the player leaves the
-NPC alone.
+per-NPC **preach fatigue** counter (0–100; `+25` per preach attempt,
+independent of outcome; decays `-5`/in-game day if the player leaves the
+NPC alone).
 
-- **Receptive outcome** (trust is high relative to fatigue): large trust
-  gain, fatigue ticks up.
-- **Rejected outcome** (fatigue outpaced trust — i.e. preached too much too
-  early): NPC becomes **Locked Out**.
+- **Receptive outcome**: triggered when `trust >= fatigue`. `+20` trust
+  (§2.2), fatigue still ticks up `+25`.
+- **Rejected outcome**: triggered when `trust < fatigue`. `-15` trust; if
+  this rejection brings `fatigue` to its max (100), the NPC becomes
+  **Locked Out** instead of just losing trust — three rejections in a row
+  with no recovery time between them is enough to max fatigue out and burn
+  the relationship for good.
 
 **Locked Out** NPC:
 - **Permanent.** Once an NPC "realizes you're not special," that's it —
@@ -196,18 +210,19 @@ Conversion is **not instant** on invite — it's the "takes a while to get
 brainwashed" requirement from the pitch.
 
 1. Invite to Camp succeeds (trust ≥ 90) → NPC enters **Converting** state
-   with a timer (default: a few in-game days).
+   with a 3 in-game day timer.
 2. During Converting, the NPC still appears/behaves as a normal townsfolk
    (not yet orderable) but is flagged so the player can track progress.
-3. On timer completion → NPC becomes **Converted**: now selectable for the
+3. If Town Suspicion (§2.5) is Alarmed (70+) at any point during Converting,
+   the timer **pauses** (doesn't reset or cancel) until Suspicion drops back
+   below 70 — a spooked town makes an NPC hesitate to fully commit, but
+   doesn't undo progress already made.
+4. On timer completion → NPC becomes **Converted**: now selectable for the
    existing order system (Build Camp / Steal / Work Job from
    `scripts/Townsfolk.gd`'s `Order` enum) exactly like the current
    prototype's mind-control flow.
-4. Converted NPCs no longer need trust-gated interactions — they're fully
+5. Converted NPCs no longer need trust-gated interactions — they're fully
    under control, same as the current build.
-
-*(Open question: can a Converting NPC be interrupted/lost — e.g. if town
-suspicion spikes during the window? See Open Questions.)*
 
 ### 2.5 Town Suspicion (heat) meter
 
@@ -215,28 +230,46 @@ A single global meter (0–100) representing how "the town" feels about the
 player.
 
 **Increases from:**
-- A Locked Out NPC spreading word (largest single source).
-- Being witnessed doing something risky (sloppy dumpster diving, a
-  Converted NPC's Steal order failing/being seen — stealing currently has no
-  fail state in the prototype and would need one for this to matter).
+- A Locked Out NPC spreading word: `+15` (largest single source).
+- Sloppy Dumpster Diving witnessed: `+2`.
+- A Converted NPC's **Steal** order: each Steal attempt now rolls a witness
+  chance (`10%` base, `+1%` per point of current Suspicion above 40, so it
+  gets riskier as the town gets more alert). On a witness, the Steal still
+  pays out, but adds `+8` Suspicion instead of nothing. This gives Steal a
+  real cost that Build Camp/Work Job don't have, matching its "risky" theme.
 
-**Effects at thresholds** (defaults, tune later):
+**Effects at thresholds:**
 - 0–39 (Calm): no effect.
-- 40–69 (Wary): NPC trust gain from all actions reduced (town is on guard);
-  Talk Normal less effective.
-- 70–89 (Alarmed): new NPCs start with a trust ceiling; existing
-  Acquaintance+ NPCs may randomly refuse Preach.
+- 40–69 (Wary): all trust gains from player actions reduced `25%` (town is
+  on guard); Steal witness chance starts climbing (see above).
+- 70–89 (Alarmed): new NPCs start with a trust *ceiling* of 50 regardless of
+  `baseline_trust`; Converting NPCs pause (§2.4); existing Acquaintance+
+  NPCs have a `15%` chance per Preach attempt to auto-Reject regardless of
+  the normal trust/fatigue check.
 - 90–100 (Cops Called): **Game Over** — lose condition triggers.
 
-**Decay:** suspicion should very slowly decay over time if the player stops
-causing incidents, so a single early mistake isn't a permanent death
-sentence — exact rate TBD.
+**Decay:** `-1`/in-game day passively if no incidents occur, so a single
+early mistake isn't a permanent death sentence.
+
+**Active mitigation — Lay Low:** a player action (available anytime, no
+cost besides time) that spends one full in-game day doing nothing risky, in
+exchange for `-5` Suspicion instead of the passive `-1` — a deliberate
+"cool off" button for when the player has pushed their luck.
 
 ### 2.6 Loss condition
 
 At Suspicion = 100 ("enough of them decide you're creepy"), the police are
 called → game ends. This is the only lose condition scoped so far; combat/
 chase/escape is explicitly out of scope for this pass.
+
+### 2.7 Recruitable pool UI
+
+Because the population is finite (§2.0) and Locked Out is permanent, the
+game should surface **"X / 40 townsfolk still recruitable"** somewhere in
+the always-on UI (next to the Gold counter from the existing prototype's
+`GoldLabel.gd`), counting everyone not currently Locked Out. It's a quiet
+pressure gauge — the player should be able to see, at a glance, whether a
+bad run is genuinely running the town out of people.
 
 ---
 
@@ -261,21 +294,13 @@ chase/escape is explicitly out of scope for this pass.
 
 ---
 
-## 4. Open Questions
+## 4. Tuning Notes
 
-- Exact numeric tuning (trust deltas, fatigue decay rate, trust-recovery
-  rate toward baseline, suspicion decay rate, conversion timer length) —
-  needs playtesting, not guessing.
-- Baseline trust/need range for the "moderate" 20% of housed adults —
-  defaulted to 25–60% above, needs a real design pass.
-- Age brackets and `relationship_status` category list aren't defined yet
-  (e.g. does `age` gate whether an NPC counts as a "kid," or is that purely
-  the `category` field?).
-- Can Suspicion spiking during a Converting NPC's timer cancel/interrupt the
-  conversion?
-- Does Stealing need its own witness/fail chance now that Suspicion exists,
-  or does Suspicion only come from the Preach/Locked-Out path for v1?
-- Any positive way to lower Suspicion actively (vs. only passive decay)?
-- Since the population is finite and Locked Out is permanent, should there
-  be some late-game signal to the player of "how many recruitable people
-  are left," given a bad run can genuinely run the town out of options?
+All numeric values throughout this spec (trust deltas, fatigue rates,
+Suspicion thresholds/costs, conversion timer length, demographic bands) are
+now filled in with concrete starting defaults rather than left as gaps, so
+implementation isn't blocked on further design decisions. Treat every
+number here as a named constant to expose for easy tuning (e.g. in
+`GameState.gd` or a dedicated `BalanceConfig.gd`), not a hardcoded literal —
+actual balance will need playtesting to confirm, but that's expected
+iteration, not an open design question.
