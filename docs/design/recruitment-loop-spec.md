@@ -53,10 +53,62 @@ in the early game.
 
 ## 2. Trust & Recruitment Loop
 
+### 2.0 Town population & demographics
+
+The town is a **finite, closed population** — not infinite/respawning
+NPCs. For the first prototype, seed values are fixed at **40 townsfolk
+across 15 buildings**; the generation system should be built
+procedural/data-driven from the start so these numbers become tunable
+parameters rather than hardcoded content later.
+
+**Per-NPC attributes (generated):**
+- `house_id` — the building they're assigned to (homeless/street kids have
+  none — see below).
+- `age`
+- `relationship_status`
+- `category` — see demographic split below.
+- `baseline_trust` — the trust value they start at when the player first
+  meets them (§2.1).
+- `need_factor` — 0–100, how desperate/receptive they are; higher need
+  makes Give Food/kindness actions land harder and makes them generally
+  easier to recruit.
+
+**Demographic split:**
+
+| Category | % of population | Baseline trust | Need factor |
+|---|---|---|---|
+| Homeless / street kids | 8% | >90% | Highest (90–100%) |
+| Housed adults — guarded | 80% of housed adults (≈73.6% of total) | <25% | <25% |
+| Housed adults — moderate | remaining 20% of housed adults (≈18.4% of total) | mid-range (TBD, default 25–60%) | mid-range (TBD, default 25–60%) |
+
+Homeless/street kids have no `house_id`. Housed adults are distributed
+across the 15 buildings (households of ~1–4, informed by `age` and
+`relationship_status` — e.g. couples/families sharing a house).
+
+`house_id` and `relationship_status` double as the **relationship graph**
+for the Locked Out "spreads word" mechanic (§2.3) — when an NPC locks the
+player out, the people who hear about it first are their housemates and
+their partner (if any), rather than a random town-wide broadcast.
+
 ### 2.1 Trust score & tiers
 
-Each townsfolk NPC has a private `trust: int` (0–100) toward the player,
-starting at 0 for anyone not yet met.
+Each townsfolk NPC has a private `trust: int` (0–100) toward the player.
+On first meeting, `trust` is initialized to that NPC's `baseline_trust`
+(§2.0) — not 0. A homeless NPC you've never spoken to may already be near
+Devoted; a guarded housed adult starts near Stranger.
+
+**How trust moves after that:**
+- **Gains are permanent.** Trust earned from kindness (Talk, Give Food,
+  successful Preach) never decays — it's a ratchet upward.
+- **Losses recover toward baseline over time.** A setback (e.g. a rejected
+  Preach attempt that wasn't severe enough to trigger a permanent Lock Out —
+  see §2.3) drops `trust` below its current level, but it drifts back up
+  toward `baseline_trust` over time if the player leaves them alone ("time
+  lets them forget you"). It never drifts below `baseline_trust`, and it
+  never erodes gains that are still above `baseline_trust`.
+- Humans can always still be won over with enough kindness and time — there
+  is no hard floor that makes an NPC permanently unrecruitable *except*
+  Locked Out (§2.3), which is the one truly permanent state.
 
 | Tier | Trust range | Unlocks |
 |---|---|---|
@@ -66,8 +118,8 @@ starting at 0 for anyone not yet met.
 | Confidant | 70–89 | + Preach (deeper), Invite to Camp becomes available |
 | Devoted | 90–100 | Fully convertible — see §2.4 |
 
-Trust only moves through **actions** below; it does not passively grow from
-proximity or time.
+Trust only moves through **actions** and the recovery drift above; it does
+not passively grow from proximity or time.
 
 ### 2.2 Decision tree (per selected townsfolk)
 
@@ -120,17 +172,23 @@ NPC alone.
   early): NPC becomes **Locked Out**.
 
 **Locked Out** NPC:
-- Refuses all further interaction from the player permanently (or for a
-  long cooldown — TBD, see Open Questions).
-- Immediately **spreads word**: nearby/associated NPCs (e.g. same
-  household, workplace, friend group — needs a relationship graph, even a
-  minimal one) get a trust *ceiling* imposed and/or a flat trust penalty,
-  representing "so-and-so warned me about you."
+- **Permanent.** Once an NPC "realizes you're not special," that's it —
+  this is the one trust state that time and kindness cannot undo. They
+  refuse all further interaction from the player, forever.
+- Immediately **spreads word** to their housemates (`house_id`) and partner
+  (`relationship_status`) first (§2.0) — those NPCs get a trust *ceiling*
+  imposed and/or a flat trust penalty, representing "so-and-so warned me
+  about you." (Wider town-level spread beyond that immediate circle is
+  covered by the Suspicion meter below, not by directly touching every
+  NPC's trust.)
 - Adds to the **Town Suspicion** meter (§2.5).
 
 This creates the core risk/reward: preaching early to snowball trust fast is
 tempting but dangerous, especially against NPCs the player hasn't warmed up
-with Talk/Give first.
+with Talk/Give first. And because Locked Out is permanent in a **finite
+population** (§2.0), burning a relationship doesn't just cost that one NPC —
+it permanently shrinks the pool of people the player can ever recruit for
+the rest of the playthrough.
 
 ### 2.4 Conversion (becoming controllable)
 
@@ -192,21 +250,32 @@ chase/escape is explicitly out of scope for this pass.
 - `GameState.gd` needs new global state: `suspicion: int` alongside the
   existing `gold: int`.
 - Each `Townsfolk` instance needs new per-NPC state: `trust: int`,
-  `preach_fatigue: float`, `locked_out: bool`, `conversion_state` (`None /
+  `baseline_trust: int`, `need_factor: int`, `house_id`, `age`,
+  `relationship_status`, `category`, `preach_fatigue: float`,
+  `locked_out: bool` (permanent once true), `conversion_state` (`None /
   Converting / Converted`), `conversion_timer: float`.
+- A **town/population generator** is a new system: seeds 40 NPCs across 15
+  buildings for the prototype (§2.0), assigning category, house, age,
+  relationship status, and baseline trust/need per NPC. Should be
+  data-driven/procedural from the start even though v1 uses fixed counts.
 
 ---
 
 ## 4. Open Questions
 
-- Exact numeric tuning (trust deltas, fatigue decay rate, suspicion decay
-  rate, conversion timer length) — needs playtesting, not guessing.
-- Does a Locked Out NPC ever recover, or is it permanent for that NPC?
-- Minimal relationship graph for "spreads word to who" — random nearby NPCs,
-  a defined household/friend list, or just "everyone in town gets a flat
-  penalty" for simplicity in v1?
+- Exact numeric tuning (trust deltas, fatigue decay rate, trust-recovery
+  rate toward baseline, suspicion decay rate, conversion timer length) —
+  needs playtesting, not guessing.
+- Baseline trust/need range for the "moderate" 20% of housed adults —
+  defaulted to 25–60% above, needs a real design pass.
+- Age brackets and `relationship_status` category list aren't defined yet
+  (e.g. does `age` gate whether an NPC counts as a "kid," or is that purely
+  the `category` field?).
 - Can Suspicion spiking during a Converting NPC's timer cancel/interrupt the
   conversion?
 - Does Stealing need its own witness/fail chance now that Suspicion exists,
   or does Suspicion only come from the Preach/Locked-Out path for v1?
 - Any positive way to lower Suspicion actively (vs. only passive decay)?
+- Since the population is finite and Locked Out is permanent, should there
+  be some late-game signal to the player of "how many recruitable people
+  are left," given a bad run can genuinely run the town out of options?
