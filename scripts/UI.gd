@@ -109,12 +109,10 @@ func open_menu(npc: Townsfolk) -> void:
 		_add_menu_label("Converting... %d days left" % npc.conversion_days_left)
 	else:
 		_add_menu_button("Talk Normal", func(): _apply_action("talk"))
-		if npc.trust_tier() != "Stranger" and Inventory.food > 0:
+		if Inventory.food > 0:
 			_add_menu_button("Give Food (%d)" % Inventory.food, func(): _apply_action("give"))
-		if ["Friend", "Confidant", "Devoted"].has(npc.trust_tier()):
-			_add_menu_button("Preach", func(): _apply_action("preach"))
-		if npc.trust >= 90:
-			_add_menu_button("Invite to Camp", func(): _apply_action("invite"))
+		_add_menu_button("Preach", func(): _apply_action("preach"))
+		_add_menu_button("Invite to Camp", func(): _apply_action("invite"))
 
 	_menu_panel.visible = true
 
