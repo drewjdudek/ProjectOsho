@@ -7,6 +7,7 @@ const GUARDED_RATIO := 0.8
 
 const TOWNSFOLK_SCRIPT := preload("res://scripts/Townsfolk.gd")
 const APPLE_SCRIPT := preload("res://scripts/Apple.gd")
+const CAMPFIRE_SCRIPT := preload("res://scripts/Campfire.gd")
 
 const MALE_FIRST_NAMES := [
 	"James", "Robert", "Michael", "David", "Daniel", "Carlos", "Miguel",
@@ -36,26 +37,12 @@ func _ready() -> void:
 func _spawn_campfire() -> void:
 	var player := get_node(player_path) as Node3D
 	var ground_top := 0.5
-	var base_position := Vector3(player.global_position.x + 2, ground_top, player.global_position.z)
+	var base_position := Vector3(player.global_position.x - 5, ground_top, player.global_position.z - 3)
 
-	var fire_light := OmniLight3D.new()
-	fire_light.light_color = Color8(255, 140, 40)
-	fire_light.light_energy = 1.5
-	fire_light.omni_range = 6.0
-	fire_light.position = base_position + Vector3(0, 0.6, 0)
-	add_child(fire_light)
-
-	var mesh_instance := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.3
-	mesh.bottom_radius = 0.5
-	mesh.height = 0.4
-	mesh_instance.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color8(80, 40, 20)
-	mesh_instance.material_override = mat
-	mesh_instance.position = base_position + Vector3(0, 0.2, 0)
-	add_child(mesh_instance)
+	var campfire := Node3D.new()
+	campfire.set_script(CAMPFIRE_SCRIPT)
+	campfire.position = base_position
+	add_child(campfire)
 
 func _spawn_buildings() -> void:
 	var per_row := 5

@@ -100,6 +100,8 @@ static func generate_player_icon_texture() -> ImageTexture:
 	_fill_rect(img, Vector2(8, 15), Vector2(2, 2), eye)
 	_fill_rect(img, Vector2(14, 15), Vector2(2, 2), eye)
 
+	_fill_rect(img, Vector2(11, 14), Vector2(2, 3), skin.darkened(0.2))
+
 	return ImageTexture.create_from_image(img)
 
 static func generate_icon_texture(kind: String) -> ImageTexture:

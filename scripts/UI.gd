@@ -10,6 +10,8 @@ var _stats_label: Label
 var _menu_panel: PanelContainer
 var _menu_vbox: VBoxContainer
 var _hud_label: Label
+var _toast_label: Label
+var _toast_timer := 0.0
 
 func _ready() -> void:
 	_build_hud()
@@ -20,15 +22,31 @@ func _ready() -> void:
 	GameState.suspicion_changed.connect(_on_counters_changed)
 	_refresh_hud()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _stats_panel.visible:
 		_refresh_stats()
+
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0:
+			_toast_label.visible = false
 
 func _build_hud() -> void:
 	_hud_label = Label.new()
 	_hud_label.add_theme_font_size_override("font_size", 20)
 	_hud_label.position = Vector2(16, 16)
 	add_child(_hud_label)
+
+	_toast_label = Label.new()
+	_toast_label.add_theme_font_size_override("font_size", 24)
+	_toast_label.position = Vector2(420, 640)
+	_toast_label.visible = false
+	add_child(_toast_label)
+
+func show_message(text: String) -> void:
+	_toast_label.text = text
+	_toast_label.visible = true
+	_toast_timer = 2.5
 
 func _build_stats_panel() -> void:
 	_stats_panel = PanelContainer.new()

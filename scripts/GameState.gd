@@ -28,6 +28,12 @@ func add_suspicion(amount: int) -> void:
 func register_townsfolk(npc: Node) -> void:
 	all_townsfolk.append(npc)
 
+func advance_day() -> void:
+	if _game_over:
+		return
+	_day_timer = 0.0
+	_on_new_day()
+
 func recruitable_count() -> int:
 	var count := 0
 	for npc in all_townsfolk:

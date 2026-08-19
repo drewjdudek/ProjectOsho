@@ -179,13 +179,14 @@ func _on_interact_pressed(active_body: Node3D) -> void:
 		_ui.close_menu()
 		return
 
-	if _selected_townsfolk == null:
+	if _selected_townsfolk and active_body.global_position.distance_to(_selected_townsfolk.global_position) <= INTERACT_RANGE:
+		_ui.open_menu(_selected_townsfolk)
 		return
 
-	if active_body.global_position.distance_to(_selected_townsfolk.global_position) > INTERACT_RANGE:
-		return
-
-	_ui.open_menu(_selected_townsfolk)
+	var campfire := get_tree().get_first_node_in_group("campfire") as Node3D
+	if campfire and active_body.global_position.distance_to(campfire.global_position) <= INTERACT_RANGE:
+		GameState.advance_day()
+		_ui.show_message("You sleep by the fire... a new day begins.")
 
 func _begin_possession(npc: Townsfolk) -> void:
 	if _possessed or npc == null:
