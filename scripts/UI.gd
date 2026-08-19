@@ -68,6 +68,7 @@ func _refresh_stats() -> void:
 		return
 	var s := _stats_npc.get_stats_dict()
 	var text := ""
+	text += "%s (%s)\n" % [s.name, s.gender]
 	text += "Trust: %d (%s)\n" % [s.trust, s.tier]
 	text += "Need: %d\n" % s.need_factor
 	text += "Age: %s\n" % s.age

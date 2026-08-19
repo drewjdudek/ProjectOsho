@@ -59,6 +59,10 @@ static func generate_player_icon_texture() -> ImageTexture:
 
 	_fill_circle(img, Vector2(center_x, 13), 7.0, skin)
 
+	_fill_circle(img, Vector2(center_x, 22), 6.5, beard_shadow)
+	_fill_circle(img, Vector2(center_x, 21), 6.0, beard)
+	_fill_rect(img, Vector2(6, 16), Vector2(12, 4), beard)
+
 	_fill_circle(img, Vector2(center_x, 6), 8.0, hat)
 	_fill_rect(img, Vector2(2, 8), Vector2(20, 4), hat)
 
@@ -74,10 +78,6 @@ static func generate_player_icon_texture() -> ImageTexture:
 
 	_fill_rect(img, Vector2(8, 15), Vector2(2, 2), eye)
 	_fill_rect(img, Vector2(14, 15), Vector2(2, 2), eye)
-
-	_fill_circle(img, Vector2(center_x, 21), 7.0, beard_shadow)
-	_fill_circle(img, Vector2(center_x, 20), 6.5, beard)
-	_fill_rect(img, Vector2(6, 16), Vector2(12, 3), beard)
 
 	return ImageTexture.create_from_image(img)
 

@@ -8,6 +8,19 @@ const GUARDED_RATIO := 0.8
 const TOWNSFOLK_SCRIPT := preload("res://scripts/Townsfolk.gd")
 const APPLE_SCRIPT := preload("res://scripts/Apple.gd")
 
+const MALE_FIRST_NAMES := [
+	"James", "Robert", "Michael", "David", "Daniel", "Carlos", "Miguel",
+	"Anthony", "Kevin", "Marcus", "Tyrone", "Sam", "Eli", "Owen",
+]
+const FEMALE_FIRST_NAMES := [
+	"Maria", "Linda", "Susan", "Jessica", "Sarah", "Karen", "Nancy",
+	"Angela", "Denise", "Rosa", "Crystal", "Amber", "Tara", "Grace",
+]
+const LAST_NAMES := [
+	"Garcia", "Johnson", "Smith", "Rivera", "Nguyen", "Brown", "Walker",
+	"Reyes", "Coleman", "Foster", "Hayes", "Ramirez", "Ortiz", "Bell",
+]
+
 @export var player_path: NodePath = NodePath("../Player")
 
 var _rng := RandomNumberGenerator.new()
@@ -148,7 +161,9 @@ func _spawn_dumpster(pos: Vector3) -> void:
 	body.add_child(shape)
 
 	for i in range(3):
-		var apple_pos := pos + Vector3(_rng.randf_range(-0.6, 0.6), 1.1, _rng.randf_range(-0.3, 0.3))
+		var angle := _rng.randf_range(0.0, TAU)
+		var radius := _rng.randf_range(1.3, 1.9)
+		var apple_pos := pos + Vector3(cos(angle) * radius, 0.15, sin(angle) * radius)
 		_spawn_apple(apple_pos)
 
 func _spawn_apple(pos: Vector3) -> void:
@@ -200,6 +215,8 @@ func _spawn_npc(category: int, house_id: int) -> void:
 	npc.house_id = house_id
 	npc.age_bracket = _random_age(category)
 	npc.relationship_status = _random_relationship(category)
+	npc.gender = "Male" if _rng.randf() < 0.5 else "Female"
+	npc.full_name = _random_name(npc.gender)
 
 	match category:
 		Townsfolk.Category.HOMELESS:
@@ -223,6 +240,12 @@ func _spawn_npc(category: int, house_id: int) -> void:
 
 	npc.position = spawn_pos
 	add_child(npc)
+
+func _random_name(gender: String) -> String:
+	var first_names := MALE_FIRST_NAMES if gender == "Male" else FEMALE_FIRST_NAMES
+	var first: String = first_names[_rng.randi_range(0, first_names.size() - 1)]
+	var last: String = LAST_NAMES[_rng.randi_range(0, LAST_NAMES.size() - 1)]
+	return "%s %s" % [first, last]
 
 func _random_age(category: int) -> String:
 	if category == Townsfolk.Category.HOMELESS:

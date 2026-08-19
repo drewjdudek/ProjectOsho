@@ -30,6 +30,8 @@ var category: int = Category.GUARDED
 var house_id: int = -1
 var age_bracket: String = "Adult"
 var relationship_status: String = "Single"
+var gender: String = "Female"
+var full_name: String = "Stranger"
 
 var trust: int = 0
 var baseline_trust: int = 0
@@ -148,6 +150,8 @@ func on_new_day() -> void:
 
 func get_stats_dict() -> Dictionary:
 	return {
+		"name": full_name,
+		"gender": gender,
 		"category": Category.keys()[category],
 		"age": age_bracket,
 		"relationship_status": relationship_status,
