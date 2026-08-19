@@ -51,8 +51,8 @@ static func generate_face_texture(seed_value: int) -> ImageTexture:
 	var hair: Color = hair_colors[rng.randi_range(0, hair_colors.size() - 1)]
 	var has_facial_hair := rng.randf() < 0.3
 
+	_fill_circle(img, Vector2(FACE_SIZE / 2.0, FACE_SIZE * 0.46), FACE_SIZE * 0.46, hair)
 	_fill_circle(img, Vector2(FACE_SIZE / 2.0, FACE_SIZE / 2.0 + 2), FACE_SIZE / 2.2, skin)
-	_fill_rect(img, Vector2(2, 0), Vector2(FACE_SIZE - 4, 6), hair)
 
 	var eye_color := Color8(30, 30, 30)
 	_fill_rect(img, Vector2(FACE_SIZE * 0.32, FACE_SIZE * 0.45), Vector2(2, 2), eye_color)
