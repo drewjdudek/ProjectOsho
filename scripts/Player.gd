@@ -47,7 +47,7 @@ func _build_visuals() -> void:
 	add_child(visual_root)
 
 	var body_sprite := Sprite3D.new()
-	body_sprite.texture = SpriteGen.generate_body_texture(Color8(225, 220, 205))
+	body_sprite.texture = SpriteGen.generate_body_texture(Color8(235, 130, 30))
 	body_sprite.pixel_size = 0.035
 	body_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	body_sprite.shaded = false

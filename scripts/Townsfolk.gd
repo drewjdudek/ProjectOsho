@@ -32,7 +32,7 @@ const CLOTHING_COLORS := [
 	Color8(120, 100, 80), Color8(90, 95, 100), Color8(150, 130, 90),
 	Color8(100, 110, 90), Color8(140, 90, 80), Color8(95, 85, 110),
 ]
-const CULT_ROBE_COLOR := Color8(90, 30, 110)
+const CULT_ROBE_COLOR := Color8(235, 130, 30)
 
 var category: int = Category.GUARDED
 var house_id: int = -1
