@@ -25,6 +25,14 @@ const LOCKOUT_SUSPICION := 15
 const STEAL_WITNESS_BASE := 0.10
 const STEAL_CAUGHT_CHANCE := 0.3
 const STEAL_WITNESS_SUSPICION := 8
+const BOB_AMPLITUDE := 0.05
+const BOB_FREQUENCY := 14.0
+
+const CLOTHING_COLORS := [
+	Color8(120, 100, 80), Color8(90, 95, 100), Color8(150, 130, 90),
+	Color8(100, 110, 90), Color8(140, 90, 80), Color8(95, 85, 110),
+]
+const CULT_ROBE_COLOR := Color8(90, 30, 110)
 
 var category: int = Category.GUARDED
 var house_id: int = -1
@@ -51,11 +59,15 @@ var is_interacting: bool = false
 
 var sprite: Sprite3D
 var icon_sprite: Sprite3D
+var body_sprite: Sprite3D
 var collision_shape: CollisionShape3D
+var visual_root: Node3D
 
 var _task_timer := 0.0
 var _wander_timer := 0.0
 var _wander_target: Vector3
+var _clothing_color: Color
+var _bob_phase := 0.0
 
 func _ready() -> void:
 	add_to_group("townsfolk")
@@ -71,13 +83,25 @@ func _build_visuals() -> void:
 	collision_shape.shape = capsule
 	add_child(collision_shape)
 
+	visual_root = Node3D.new()
+	add_child(visual_root)
+
+	_clothing_color = CLOTHING_COLORS[randi_range(0, CLOTHING_COLORS.size() - 1)]
+
+	body_sprite = Sprite3D.new()
+	body_sprite.pixel_size = 0.03
+	body_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	body_sprite.shaded = false
+	body_sprite.position = Vector3(0, 0.3, 0)
+	visual_root.add_child(body_sprite)
+
 	sprite = Sprite3D.new()
 	sprite.texture = SpriteGen.generate_face_texture(get_instance_id())
 	sprite.pixel_size = 0.03
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.shaded = false
 	sprite.position = Vector3(0, 0.8, 0)
-	add_child(sprite)
+	visual_root.add_child(sprite)
 
 	icon_sprite = Sprite3D.new()
 	icon_sprite.pixel_size = 0.02
@@ -85,9 +109,10 @@ func _build_visuals() -> void:
 	icon_sprite.shaded = false
 	icon_sprite.position = Vector3(0, 1.45, 0)
 	icon_sprite.visible = false
-	add_child(icon_sprite)
+	visual_root.add_child(icon_sprite)
 
 	_update_icon()
+	_update_body_color()
 
 func give_order(new_order: Order, target_position: Vector3) -> void:
 	order = new_order
@@ -147,6 +172,7 @@ func on_new_day() -> void:
 		if conversion_days_left <= 0:
 			conversion_state = ConversionState.CONVERTED
 			_update_icon()
+			_update_body_color()
 
 func get_stats_dict() -> Dictionary:
 	return {
@@ -184,8 +210,20 @@ func _update_icon() -> void:
 	else:
 		icon_sprite.visible = false
 
+func _update_body_color() -> void:
+	if body_sprite == null:
+		return
+	var color := CULT_ROBE_COLOR if conversion_state == ConversionState.CONVERTED else _clothing_color
+	body_sprite.texture = SpriteGen.generate_body_texture(color)
+
 func _physics_process(delta: float) -> void:
-	if jailed or is_possessed or is_interacting:
+	if jailed or is_possessed:
+		return
+
+	if is_interacting:
+		_bob_phase = 0.0
+		if visual_root:
+			visual_root.position.y = 0.0
 		return
 
 	match order:
@@ -196,6 +234,15 @@ func _physics_process(delta: float) -> void:
 
 	velocity.y -= GRAVITY * delta
 	move_and_slide()
+
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	if visual_root:
+		if horizontal_speed > 0.1:
+			_bob_phase += BOB_FREQUENCY * delta
+			visual_root.position.y = sin(_bob_phase) * BOB_AMPLITUDE
+		else:
+			_bob_phase = 0.0
+			visual_root.position.y = 0.0
 
 func _wander(delta: float) -> void:
 	_wander_timer -= delta

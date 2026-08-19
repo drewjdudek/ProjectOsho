@@ -5,9 +5,13 @@ const GRAVITY := 9.8
 const SELECT_RANGE := 15.0
 const INTERACT_RANGE := 2.2
 const JOYPAD_DEVICE := 0
+const BOB_AMPLITUDE := 0.05
+const BOB_FREQUENCY := 14.0
 
 @export var camera_rig_path: NodePath = NodePath("../CameraRig")
 @export var ui_path: NodePath = NodePath("../UI")
+
+var visual_root: Node3D
 
 var _camera: Camera3D
 var _ui: CanvasLayer
@@ -18,6 +22,7 @@ var camp_position: Vector3
 
 var _interact_pressed_last := false
 var _unpossess_pressed_last := false
+var _bob_phase := 0.0
 
 func _ready() -> void:
 	camp_position = global_position
@@ -38,13 +43,24 @@ func _build_visuals() -> void:
 	shape.shape = capsule
 	add_child(shape)
 
+	visual_root = Node3D.new()
+	add_child(visual_root)
+
+	var body_sprite := Sprite3D.new()
+	body_sprite.texture = SpriteGen.generate_body_texture(Color8(225, 220, 205))
+	body_sprite.pixel_size = 0.035
+	body_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	body_sprite.shaded = false
+	body_sprite.position = Vector3(0, 0.35, 0)
+	visual_root.add_child(body_sprite)
+
 	var sprite := Sprite3D.new()
 	sprite.texture = SpriteGen.generate_player_icon_texture()
 	sprite.pixel_size = 0.035
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.shaded = false
 	sprite.position = Vector3(0, 0.9, 0)
-	add_child(sprite)
+	visual_root.add_child(sprite)
 
 func _physics_process(delta: float) -> void:
 	var active_body: CharacterBody3D = _possessed if _possessed else self
@@ -87,6 +103,16 @@ func _move_body(body: CharacterBody3D, delta: float) -> void:
 
 	body.velocity.y -= GRAVITY * delta
 	body.move_and_slide()
+
+	var horizontal_speed := Vector2(body.velocity.x, body.velocity.z).length()
+	var body_visual_root: Node3D = body.get("visual_root")
+	if body_visual_root:
+		if horizontal_speed > 0.1:
+			_bob_phase += BOB_FREQUENCY * delta
+			body_visual_root.position.y = sin(_bob_phase) * BOB_AMPLITUDE
+		else:
+			_bob_phase = 0.0
+			body_visual_root.position.y = 0.0
 
 func _update_pointer(active_body: Node3D) -> void:
 	_ground_target = active_body.global_position

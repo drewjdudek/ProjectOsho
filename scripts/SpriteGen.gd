@@ -3,6 +3,27 @@ extends RefCounted
 
 const FACE_SIZE := 24
 const ICON_SIZE := 16
+const BODY_WIDTH := 20
+const BODY_HEIGHT := 22
+
+static func generate_body_texture(color: Color) -> ImageTexture:
+	var img := Image.create(BODY_WIDTH, BODY_HEIGHT, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+
+	var shade := color.darkened(0.25)
+	var rows := BODY_HEIGHT - 3
+
+	for row in range(rows):
+		var t: float = float(row) / float(rows - 1)
+		var width: float = lerp(9.0, 17.0, t)
+		var x := (BODY_WIDTH - width) / 2.0
+		var y := 3 + row
+		var row_color := shade if row % 6 == 0 else color
+		_fill_rect(img, Vector2(x, y), Vector2(width, 1), row_color)
+
+	_fill_rect(img, Vector2(BODY_WIDTH / 2.0 - 3, 1), Vector2(6, 3), shade)
+
+	return ImageTexture.create_from_image(img)
 
 static func generate_face_texture(seed_value: int) -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
